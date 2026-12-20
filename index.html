@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>30 액션 데일리 체크리스트 · 12:50 & 20:00 루틴</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .check-pop {
+      transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .check-pop:active {
+      transform: scale(0.94);
+    }
+    .custom-scroll::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-indigo-100 selection:text-indigo-900">
+  <!-- 상단 네비게이션 / 헤더 -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-sm font-extrabold text-white shadow-sm">
+          30
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+            30 액션 데일리 체크리스트
+          </h1>
+          <p class="text-xs text-slate-500">
+            12:50 점심 체크인 · 20:00 저녁 회고 · 실행률 추적
+          </p>
+        </div>
+      </div>
+
+      <!-- 날짜 전환 및 백업 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1">
+          <button id="prevDayBtn" type="button" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-white hover:text-slate-900" title="이전 날">
+            ◀
+          </button>
+          <input id="dateInput" type="date" class="bg-transparent px-2 py-1 text-xs font-semibold text-slate-800 focus:outline-none sm:text-sm" />
+          <button id="nextDayBtn" type="button" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-white hover:text-slate-900" title="다음 날">
+            ▶
+          </button>
+        </div>
+        <button id="todayBtn" type="button" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+          오늘
+        </button>
+        <button id="exportBtn" type="button" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+          JSON 내보내기
+        </button>
+        <label class="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+          가져오기
+          <input id="importInput" type="file" accept="application/json" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+    <!-- 알림 배너 (alert 대체) -->
+    <div id="toastBanner" class="hidden rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-medium text-indigo-900 shadow-sm"></div>
+
+    <!-- 핵심 KPI 요약 카드 -->
+    <section class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+      <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="text-xs font-semibold text-slate-500">오늘 실행률</div>
+        <div class="mt-1 flex items-baseline gap-2">
+          <span id="kpiRate" class="text-2xl font-extrabold text-slate-900 sm:text-3xl">0%</span>
+          <span id="kpiCount" class="text-xs font-medium text-slate-500">0 / 30</span>
+        </div>
+        <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+          <div id="kpiBar" class="h-full rounded-full bg-indigo-600 transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="text-xs font-semibold text-slate-500">전일 대비</div>
+        <div id="kpiDelta" class="mt-1 text-2xl font-extrabold text-slate-900 sm:text-3xl">-</div>
+        <p id="kpiDeltaSub" class="mt-2 text-xs text-slate-500">직전 날짜 기록 비교</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="text-xs font-semibold text-slate-500">연속 실행 스트릭</div>
+        <div class="mt-1 flex items-baseline gap-1">
+          <span id="kpiStreak" class="text-2xl font-extrabold text-emerald-600 sm:text-3xl">0</span>
+          <span class="text-xs font-semibold text-slate-500">일 (30%+ 기준)</span>
+        </div>
+        <p class="mt-2 text-xs text-slate-500">조금이라도 애쓴 날 누적</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="text-xs font-semibold text-slate-500">체크인 현황</div>
+        <div class="mt-2 flex flex-wrap gap-1.5">
+          <span id="badgeLunch" class="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+            12:50 미완료
+          </span>
+          <span id="badgeEvening" class="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+            20:00 미완료
+          </span>
+        </div>
+        <p id="liveClock" class="mt-2 text-xs text-slate-400">현재 시각 로딩 중...</p>
+      </div>
+    </section>
+
+    <!-- 2단계 체크인 패널 (12:50 점심 / 20:00 저녁) -->
+    <section class="grid gap-4 lg:grid-cols-2">
+      <!-- 12:50 점심 체크인 -->
+      <div class="rounded-2xl border border-amber-200/80 bg-white p-5 shadow-sm">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800">
+              1단계 · 12:50 점심 체크인
+            </span>
+            <h2 class="mt-2 text-base font-bold text-slate-900">오전 실행 점검 & 한 걸음 메모</h2>
+            <p class="text-xs text-slate-500">점심시간에 오전 동안 실행한 액션과 남은 핵심 1가지를 확인하세요.</p>
+          </div>
+          <button id="saveLunchBtn" type="button" class="shrink-0 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-600">
+            점심 저장
+          </button>
+        </div>
+        <div class="mt-3 flex items-center justify-between rounded-xl bg-amber-50/70 px-3 py-2 text-xs">
+          <span class="font-medium text-amber-900">오전 권장 항목 달성률</span>
+          <span id="lunchMorningRate" class="font-bold text-amber-800">0%</span>
+        </div>
+        <textarea
+          id="lunchNote"
+          rows="2"
+          placeholder="예: AI 유료 툴로 초안 작성 완료. 오후에는 현금흐름 아이디어 1개 정리하기."
+          class="mt-3 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-amber-400 focus:bg-white focus:outline-none"
+        ></textarea>
+      </div>
+
+      <!-- 20:00 저녁 체크인 -->
+      <div class="rounded-2xl border border-indigo-200/80 bg-white p-5 shadow-sm">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-indigo-100 px-2.5 py-1 text-xs font-bold text-indigo-800">
+              2단계 · 20:00 저녁 회고
+            </span>
+            <h2 class="mt-2 text-base font-bold text-slate-900">자기발전 점검 & 내일 1순위</h2>
+            <p class="text-xs text-slate-500">오늘 조금이라도 애쓴 지점을 기록하고 내일 가장 먼저 할 액션을 고정하세요.</p>
+          </div>
+          <button id="saveEveningBtn" type="button" class="shrink-0 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700">
+            저녁 저장
+          </button>
+        </div>
+        <div class="mt-3 grid gap-2 sm:grid-cols-2">
+          <input
+            id="eveningWin"
+            type="text"
+            placeholder="오늘 잘한 점 / 애쓴 한 가지"
+            class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:outline-none"
+          />
+          <input
+            id="nextPriority"
+            type="text"
+            placeholder="내일 1순위 액션"
+            class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:outline-none"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- 최근 7일 실행 추이 -->
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">최근 7일 실행률 추이</h2>
+          <p class="text-xs text-slate-500">막대를 클릭하면 해당 날짜의 체크리스트로 이동합니다.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="resetDayBtn" type="button" class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100">
+            이 날 체크 초기화
+          </button>
+        </div>
+      </div>
+      <div id="historyChart" class="grid grid-cols-7 gap-2 pt-2"></div>
+    </section>
+
+    <!-- 필터, 검색, 커스텀 액션 추가 -->
+    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <!-- 카테고리 탭 -->
+        <div id="categoryTabs" class="custom-scroll flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0"></div>
+
+        <!-- 검색 & 시간대 필터 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="slotFilter" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 focus:border-indigo-400 focus:outline-none">
+            <option value="all">전체 시간대</option>
+            <option value="오전">오전 (12:50 전)</option>
+            <option value="오후">오후 (20:00 전)</option>
+            <option value="야간">야간 (20:00 이후)</option>
+          </select>
+          <select id="statusFilter" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 focus:border-indigo-400 focus:outline-none">
+            <option value="all">전체 상태</option>
+            <option value="todo">미완료만</option>
+            <option value="done">완료만</option>
+          </select>
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="액션 검색..."
+            class="w-44 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:outline-none sm:w-56"
+          />
+        </div>
+      </div>
+
+      <!-- 나만의 커스텀 액션 추가 -->
+      <form id="customForm" class="mt-3 flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row">
+        <input
+          id="customTitleInput"
+          type="text"
+          placeholder="나만의 오늘 액션 추가 (예: 저녁 7시 영어 쉐도잉 15분)"
+          class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:outline-none sm:text-sm"
+        />
+        <select id="customCategoryInput" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+          <option value="AI·커리어">AI·커리어</option>
+          <option value="돈·자산">돈·자산</option>
+          <option value="집중·보안">집중·보안</option>
+          <option value="건강·관계">건강·관계</option>
+        </select>
+        <select id="customSlotInput" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+          <option value="오전">오전</option>
+          <option value="오후">오후</option>
+          <option value="야간">야간</option>
+        </select>
+        <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800">
+          + 추가
+        </button>
+      </form>
+    </section>
+
+    <!-- 액션 체크리스트 목록 -->
+    <section id="checklistContainer" class="space-y-2.5"></section>
+  </main>
+
+  <script>
+    // 30개 생존/습관 행동강령을 측정 가능한 데일리 액션으로 변환
+    const BASE_ACTIONS = [
+      { id: 1, quote: '월급 하나만 믿는 습관 버려라', action: '부업·수익 아이디어 1줄 기록 및 관련 리서치 10분', category: 'AI·커리어', slot: '오전' },
+      { id: 2, quote: 'AI 툴 유료 결제부터 해라', action: '유료 AI 툴 구독 상태 점검 또는 핵심 기능 1회 실습', category: 'AI·커리어', slot: '오전' },
+      { id: 3, quote: '허세 소비 끊어라', action: '무지출 챌린지 확인 및 불필요한 고정비·구독 1개 점검', category: '돈·자산', slot: '오전' },
+      { id: 4, quote: '하루 최소 1시간 AI 활용법 파고들어라', action: 'AI 프롬프트·워크플로우 학습 및 실제 작업 적용 (최소 30~60분)', category: 'AI·커리어', slot: '오전' },
+      { id: 5, quote: '어중간한 빚 갚아라', action: '고금리·단기 부채 잔액 확인 및 상환 계획표 업데이트', category: '돈·자산', slot: '오후' },
+      { id: 6, quote: '1년 치 생활비 현금 확보', action: '비상금 계좌 잔액 확인 및 자동이체 비율 점검', category: '돈·자산', slot: '오후' },
+      { id: 7, quote: '반복 단순 사무 떠나야 함', action: '수작업 엑셀·문서 중 AI 에이전트로 대체할 항목 1개 선정', category: 'AI·커리어', slot: '오전' },
+      { id: 8, quote: '내 상품 하나 만들어라', action: '전자책·템플릿·강의 목차나 초안 1단락 작성', category: '돈·자산', slot: '오후' },
+      { id: 9, quote: '숏폼 도파민 절제', action: '숏폼 앱 사용 제한 지키고 깊은 집중 블록 1회 완료', category: '집중·보안', slot: '오전' },
+      { id: 10, quote: '글로벌 시장 뉴스 읽어라', action: '주요 지수·금리·환율·빅테크 헤드라인 5분 요약', category: '집중·보안', slot: '야간' },
+      { id: 11, quote: '현금만 쥐고 가만히 있지 마라', action: '유휴 현금 비중 점검 및 자산 배분 규칙 확인', category: '돈·자산', slot: '오후' },
+      { id: 12, quote: '빅테크·AI 인프라 자산 점검', action: '관심 ETF·AI 인프라 종목 실적/이슈 1건 확인', category: '돈·자산', slot: '야간' },
+      { id: 13, quote: '가짜 영상·여론 선동 경계', action: '자극적 콘텐츠 출처 교차 검증 후 공유·반응 자제', category: '집중·보안', slot: '오후' },
+      { id: 14, quote: '뇌동매매 금지', action: '충동적 매수·매도 보류 및 나만의 투자 기준 재확인', category: '돈·자산', slot: '오후' },
+      { id: 15, quote: '글쓰기·마케팅·세일즈 훈련', action: '설득형 글쓰기 또는 제안 문장 1개 작성·수정', category: 'AI·커리어', slot: '오후' },
+      { id: 16, quote: '매일 운동으로 체력 사수', action: '근력·유산소 운동 또는 빠른 걷기 30분 이상 수행', category: '건강·관계', slot: '오후' },
+      { id: 17, quote: '나보다 잘난 사람 교류', action: '고수 인사이트·뉴스레터 정독 또는 네트워킹 메시지 1통', category: '건강·관계', slot: '오후' },
+      { id: 18, quote: '안일함 버리기', action: '기존 방식의 한계 1가지 찾고 대안 테스트', category: 'AI·커리어', slot: '오전' },
+      { id: 19, quote: '내 이름 석 자 브랜딩', action: '프로필·포트폴리오·공개 노트 중 1곳 업데이트', category: 'AI·커리어', slot: '오후' },
+      { id: 20, quote: '반복 업무 자동화', action: '단축키·매크로·AI 자동화로 작업 시간 단축 기록', category: 'AI·커리어', slot: '오전' },
+      { id: 21, quote: '인플레 방어 자산 관리', action: '실질 수익률 기준 예적금·투자 계좌 밸런스 점검', category: '돈·자산', slot: '오후' },
+      { id: 22, quote: '위기 시 분할 매수 준비', action: '변동성 대비 현금·관심 리스트 가격대 메모', category: '돈·자산', slot: '야간' },
+      { id: 23, quote: '부정적 관계 거리두기', action: '에너지 소모 대화 최소화 및 건설적 루틴 유지', category: '건강·관계', slot: '야간' },
+      { id: 24, quote: '하루 30분 돈 되는 책 읽기', action: '비즈니스·경제·기술서 최소 15~30분 독서 및 밑줄', category: '집중·보안', slot: '야간' },
+      { id: 25, quote: '작은 현금 흐름 파이프', action: '월 10만 원 목표 사이드 수익 활동(리뷰·제작·판매) 실행', category: '돈·자산', slot: '오후' },
+      { id: 26, quote: '신기술 초기 진입', action: '새로 나온 AI·생산성 기능 1개 직접 써보고 장단점 기록', category: 'AI·커리어', slot: '오전' },
+      { id: 27, quote: '개인정보·계정 보안', action: '2단계 인증·비밀번호 매니저·의심 링크 점검', category: '집중·보안', slot: '야간' },
+      { id: 28, quote: '스스로 지키는 노후 준비', action: '연금·장기 자산 적립 현황 확인', category: '돈·자산', slot: '야간' },
+      { id: 29, quote: '혼란기 기민한 실행', action: '미뤄둔 핵심 과제 1개를 오늘 안에 완결', category: '건강·관계', slot: '오후' },
+      { id: 30, quote: '흐름 읽기 & 기록', action: '12:50 점심 체크인 및 20:00 저녁 회고 완료', category: '집중·보안', slot: '야간' },
+    ];
+
+    const STORAGE_KEY = 'daily_30_action_checklist_v1';
+    const CATEGORIES = ['전체', 'AI·커리어', '돈·자산', '집중·보안', '건강·관계'];
+
+    function formatDateKey(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function shiftDateKey(dateKey, deltaDays) {
+      const [y, m, d] = dateKey.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + deltaDays);
+      return formatDateKey(dt);
+    }
+
+    function loadStore() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { days: {}, customActions: [] };
+        const parsed = JSON.parse(raw);
+        return {
+          days: parsed.days || {},
+          customActions: Array.isArray(parsed.customActions) ? parsed.customActions : [],
+        };
+      } catch (err) {
+        console.error('Storage load error:', err);
+        return { days: {}, customActions: [] };
+      }
+    }
+
+    function saveStore() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+      } catch (err) {
+        console.error('Storage save error:', err);
+        showToast('저장 공간에 문제가 발생했습니다. JSON 백업을 권장합니다.');
+      }
+    }
+
+    let store = loadStore();
+    let currentDate = formatDateKey(new Date());
+    let activeCategory = '전체';
+
+    function getDayRecord(dateKey) {
+      if (!store.days[dateKey]) {
+        store.days[dateKey] = {
+          checked: {},
+          lunchNote: '',
+          lunchSavedAt: '',
+          eveningWin: '',
+          nextPriority: '',
+          eveningSavedAt: '',
+        };
+      }
+      return store.days[dateKey];
+    }
+
+    function getAllActions() {
+      return [...BASE_ACTIONS, ...store.customActions];
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastBanner');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function computeRate(dateKey) {
+      const actions = getAllActions();
+      const rec = store.days[dateKey];
+      if (!rec || actions.length === 0) return { done: 0, total: actions.length, rate: 0 };
+      const done = actions.filter((a) => !!rec.checked[a.id]).length;
+      return { done, total: actions.length, rate: Math.round((done / actions.length) * 100) };
+    }
+
+    function computeStreak() {
+      let streak = 0;
+      let cursor = currentDate;
+      for (let i = 0; i < 365; i++) {
+        const { rate } = computeRate(cursor);
+        if (rate >= 30) {
+          streak += 1;
+          cursor = shiftDateKey(cursor, -1);
+        } else {
+          break;
+        }
+      }
+      return streak;
+    }
+
+    function categoryBadgeClass(cat) {
+      switch (cat) {
+        case 'AI·커리어': return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        case '돈·자산': return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        case '집중·보안': return 'bg-amber-50 text-amber-800 border-amber-200';
+        case '건강·관계': return 'bg-rose-50 text-rose-700 border-rose-200';
+        default: return 'bg-slate-100 text-slate-700 border-slate-200';
+      }
+    }
+
+    function renderCategoryTabs() {
+      const wrap = document.getElementById('categoryTabs');
+      wrap.innerHTML = CATEGORIES.map((cat) => {
+        const active = cat === activeCategory;
+        return `
+          <button
+            type="button"
+            data-cat="${cat}"
+            class="cat-btn shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+              active
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }"
+          >${cat}</button>
+        `;
+      }).join('');
+
+      wrap.querySelectorAll('.cat-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCategory = btn.dataset.cat;
+          renderCategoryTabs();
+          renderChecklist();
+        });
+      });
+    }
+
+    function renderKPIs() {
+      const rec = getDayRecord(currentDate);
+      const { done, total, rate } = computeRate(currentDate);
+      const prevKey = shiftDateKey(currentDate, -1);
+      const prevStat = computeRate(prevKey);
+      const hasPrev = !!store.days[prevKey];
+
+      document.getElementById('kpiRate').textContent = `${rate}%`;
+      document.getElementById('kpiCount').textContent = `${done} / ${total}`;
+      document.getElementById('kpiBar').style.width = `${rate}%`;
+
+      const deltaEl = document.getElementById('kpiDelta');
+      const deltaSub = document.getElementById('kpiDeltaSub');
+      if (!hasPrev) {
+        deltaEl.textContent = '-';
+        deltaEl.className = 'mt-1 text-2xl font-extrabold text-slate-400 sm:text-3xl';
+        deltaSub.textContent = `${prevKey} 기록 없음`;
+      } else {
+        const diff = rate - prevStat.rate;
+        deltaEl.textContent = diff > 0 ? `+${diff}%p` : `${diff}%p`;
+        deltaEl.className = `mt-1 text-2xl font-extrabold sm:text-3xl ${
+          diff > 0 ? 'text-emerald-600' : diff < 0 ? 'text-rose-600' : 'text-slate-700'
+        }`;
+        deltaSub.textContent = `어제(${prevStat.rate}%) 대비`;
+      }
+
+      document.getElementById('kpiStreak').textContent = computeStreak();
+
+      const badgeLunch = document.getElementById('badgeLunch');
+      if (rec.lunchSavedAt) {
+        badgeLunch.textContent = `12:50 완료 (${rec.lunchSavedAt})`;
+        badgeLunch.className = 'rounded-lg bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800';
+      } else {
+        badgeLunch.textContent = '12:50 미완료';
+        badgeLunch.className = 'rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600';
+      }
+
+      const badgeEvening = document.getElementById('badgeEvening');
+      if (rec.eveningSavedAt) {
+        badgeEvening.textContent = `20:00 완료 (${rec.eveningSavedAt})`;
+        badgeEvening.className = 'rounded-lg bg-indigo-100 px-2.5 py-1 text-xs font-bold text-indigo-800';
+      } else {
+        badgeEvening.textContent = '20:00 미완료';
+        badgeEvening.className = 'rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600';
+      }
+
+      // 오전 권장 항목 달성률
+      const morningActions = getAllActions().filter((a) => a.slot === '오전');
+      const morningDone = morningActions.filter((a) => !!rec.checked[a.id]).length;
+      const morningRate = morningActions.length ? Math.round((morningDone / morningActions.length) * 100) : 0;
+      document.getElementById('lunchMorningRate').textContent = `${morningRate}% (${morningDone}/${morningActions.length})`;
+    }
+
+    function renderCheckins() {
+      const rec = getDayRecord(currentDate);
+      document.getElementById('lunchNote').value = rec.lunchNote || '';
+      document.getElementById('eveningWin').value = rec.eveningWin || '';
+      document.getElementById('nextPriority').value = rec.nextPriority || '';
+    }
+
+    function renderHistoryChart() {
+      const chart = document.getElementById('historyChart');
+      const days = [];
+      for (let i = -6; i <= 0; i++) {
+        const key = shiftDateKey(currentDate, i);
+        const { rate } = computeRate(key);
+        days.push({ key, rate });
+      }
+
+      chart.innerHTML = days.map(({ key, rate }) => {
+        const isCurrent = key === currentDate;
+        const shortLabel = key.slice(5);
+        return `
+          <button
+            type="button"
+            data-date="${key}"
+            class="hist-btn flex flex-col items-center rounded-xl border p-2 transition ${
+              isCurrent
+                ? 'border-indigo-500 bg-indigo-50/70'
+                : 'border-slate-100 bg-slate-50 hover:border-slate-300'
+            }"
+          >
+            <div class="flex h-20 w-full items-end justify-center rounded-lg bg-white p-1">
+              <div
+                class="w-full rounded-md transition-all duration-300 ${
+                  rate >= 70 ? 'bg-emerald-500' : rate >= 30 ? 'bg-indigo-500' : 'bg-slate-300'
+                }"
+                style="height: ${Math.max(rate, 6)}%"
+              ></div>
+            </div>
+            <span class="mt-1.5 text-[11px] font-bold text-slate-800">${rate}%</span>
+            <span class="text-[10px] text-slate-500">${shortLabel}</span>
+          </button>
+        `;
+      }).join('');
+
+      chart.querySelectorAll('.hist-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentDate = btn.dataset.date;
+          document.getElementById('dateInput').value = currentDate;
+          renderAll();
+        });
+      });
+    }
+
+    function renderChecklist() {
+      const container = document.getElementById('checklistContainer');
+      const rec = getDayRecord(currentDate);
+      const slotFilter = document.getElementById('slotFilter').value;
+      const statusFilter = document.getElementById('statusFilter').value;
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+
+      const filtered = getAllActions().filter((item) => {
+        if (activeCategory !== '전체' && item.category !== activeCategory) return false;
+        if (slotFilter !== 'all' && item.slot !== slotFilter) return false;
+        const done = !!rec.checked[item.id];
+        if (statusFilter === 'todo' && done) return false;
+        if (statusFilter === 'done' && !done) return false;
+        if (query) {
+          const hay = `${item.id} ${item.quote} ${item.action} ${item.category}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+            조건에 맞는 액션이 없습니다. 필터를 초기화해 보세요.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map((item) => {
+        const done = !!rec.checked[item.id];
+        const isCustom = String(item.id).startsWith('custom_');
+        return `
+          <div class="flex items-start justify-between gap-3 rounded-2xl border p-4 shadow-sm transition ${
+            done
+              ? 'border-emerald-200/80 bg-emerald-50/40'
+              : 'border-slate-200 bg-white hover:border-slate-300'
+          }">
+            <button
+              type="button"
+              data-id="${item.id}"
+              class="toggle-item check-pop flex flex-1 items-start gap-3.5 text-left"
+            >
+              <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border text-xs font-bold ${
+                done
+                  ? 'border-emerald-600 bg-emerald-600 text-white'
+                  : 'border-slate-300 bg-white text-transparent'
+              }">✓</span>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-xs font-bold text-slate-400">#${isCustom ? '커스텀' : item.id}</span>
+                  <span class="rounded-md border px-2 py-0.5 text-[11px] font-semibold ${categoryBadgeClass(item.category)}">
+                    ${item.category}
+                  </span>
+                  <span class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                    ${item.slot}
+                  </span>
+                </div>
+                <p class="mt-1 text-sm font-bold ${done ? 'text-slate-500 line-through' : 'text-slate-900'}">
+                  ${item.action}
+                </p>
+                <p class="mt-0.5 text-xs text-slate-500">원문: ${item.quote}</p>
+              </div>
+            </button>
+            ${
+              isCustom
+                ? `<button type="button" data-del="${item.id}" class="del-custom rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50">삭제</button>`
+                : ''
+            }
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.toggle-item').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.id;
+          const r = getDayRecord(currentDate);
+          r.checked[id] = !r.checked[id];
+          saveStore();
+          renderKPIs();
+          renderHistoryChart();
+          renderChecklist();
+        });
+      });
+
+      container.querySelectorAll('.del-custom').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.del;
+          store.customActions = store.customActions.filter((a) => String(a.id) !== String(id));
+          saveStore();
+          renderAll();
+          showToast('커스텀 액션을 삭제했습니다.');
+        });
+      });
+    }
+
+    function renderAll() {
+      renderCategoryTabs();
+      renderKPIs();
+      renderCheckins();
+      renderHistoryChart();
+      renderChecklist();
+    }
+
+    // 이벤트 바인딩
+    document.getElementById('dateInput').value = currentDate;
+    document.getElementById('dateInput').addEventListener('change', (e) => {
+      if (e.target.value) {
+        currentDate = e.target.value;
+        renderAll();
+      }
+    });
+    document.getElementById('prevDayBtn').addEventListener('click', () => {
+      currentDate = shiftDateKey(currentDate, -1);
+      document.getElementById('dateInput').value = currentDate;
+      renderAll();
+    });
+    document.getElementById('nextDayBtn').addEventListener('click', () => {
+      currentDate = shiftDateKey(currentDate, 1);
+      document.getElementById('dateInput').value = currentDate;
+      renderAll();
+    });
+    document.getElementById('todayBtn').addEventListener('click', () => {
+      currentDate = formatDateKey(new Date());
+      document.getElementById('dateInput').value = currentDate;
+      renderAll();
+    });
+
+    document.getElementById('saveLunchBtn').addEventListener('click', () => {
+      const r = getDayRecord(currentDate);
+      r.lunchNote = document.getElementById('lunchNote').value.trim();
+      const now = new Date();
+      r.lunchSavedAt = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      saveStore();
+      renderKPIs();
+      showToast('12:50 점심 체크인이 저장되었습니다.');
+    });
+
+    document.getElementById('saveEveningBtn').addEventListener('click', () => {
+      const r = getDayRecord(currentDate);
+      r.eveningWin = document.getElementById('eveningWin').value.trim();
+      r.nextPriority = document.getElementById('nextPriority').value.trim();
+      const now = new Date();
+      r.eveningSavedAt = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      saveStore();
+      renderKPIs();
+      showToast('20:00 저녁 회고가 저장되었습니다.');
+    });
+
+    document.getElementById('resetDayBtn').addEventListener('click', () => {
+      store.days[currentDate] = {
+        checked: {},
+        lunchNote: '',
+        lunchSavedAt: '',
+        eveningWin: '',
+        nextPriority: '',
+        eveningSavedAt: '',
+      };
+      saveStore();
+      renderAll();
+      showToast(`${currentDate} 기록을 초기화했습니다.`);
+    });
+
+    document.getElementById('slotFilter').addEventListener('change', renderChecklist);
+    document.getElementById('statusFilter').addEventListener('change', renderChecklist);
+    document.getElementById('searchInput').addEventListener('input', renderChecklist);
+
+    document.getElementById('customForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const titleInput = document.getElementById('customTitleInput');
+      const title = titleInput.value.trim();
+      if (!title) {
+        showToast('추가할 액션 내용을 입력해 주세요.');
+        return;
+      }
+      store.customActions.push({
+        id: `custom_${Date.now()}`,
+        quote: '사용자 추가 루틴',
+        action: title,
+        category: document.getElementById('customCategoryInput').value,
+        slot: document.getElementById('customSlotInput').value,
+      });
+      titleInput.value = '';
+      saveStore();
+      renderAll();
+      showToast('나만의 액션이 추가되었습니다.');
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `checklist-backup-${currentDate}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON 백업 파일을 다운로드했습니다.');
+    });
+
+    document.getElementById('importInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed && typeof parsed === 'object') {
+            store = {
+              days: parsed.days || {},
+              customActions: Array.isArray(parsed.customActions) ? parsed.customActions : [],
+            };
+            saveStore();
+            renderAll();
+            showToast('백업 데이터를 불러왔습니다.');
+          }
+        } catch (err) {
+          console.error(err);
+          showToast('올바른 JSON 백업 파일이 아닙니다.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    function updateClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      let guide = '오전 루틴 시간';
+      if (hh === '12' && Number(mm) >= 50) guide = '점심 체크인(12:50) 타이밍!';
+      else if (Number(hh) >= 20) guide = '저녁 회고(20:00) 타이밍!';
+      else if (Number(hh) >= 13) guide = '오후 실행 시간';
+      document.getElementById('liveClock').textContent = `${hh}:${mm}:${ss} · ${guide}`;
+    }
+
+    updateClock();
+    setInterval(updateClock, 1000);
+    renderAll();
+  </script>
+</body>
+</html>
